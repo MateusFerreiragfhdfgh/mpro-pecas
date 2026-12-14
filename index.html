@@ -9,7 +9,7 @@ header{padding:14px 16px 8px}header .pj{font-size:13px;color:var(--mut)}header h
 .big{font-size:28px;font-weight:800;letter-spacing:-.01em}.row{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--bd)}
 .row:first-of-type{border-top:0}.row b{font-weight:600;text-align:right}.mut{color:var(--mut)}
 .tabs{display:flex;gap:6px;margin:10px 12px 0;position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0}
-.tabs button{flex:1;border:1px solid var(--bd);background:#fff;border-radius:999px;padding:10px 6px;font:600 14px system-ui;color:var(--tx)}
+.tabs button{flex:1;border:1px solid var(--bd);background:#fff;border-radius:999px;padding:10px 4px;font:600 13px system-ui;color:var(--tx)}
 .tabs button.on{background:var(--tx);color:#fff;border-color:var(--tx)}
 #v3d{height:62vh;margin:8px 12px;border-radius:14px;overflow:hidden;background:#e9e5dc;position:relative;touch-action:none}
 #v3d .dica{position:absolute;left:10px;bottom:8px;font-size:12px;color:var(--mut);background:#fffc;padding:3px 8px;border-radius:8px}
@@ -42,9 +42,9 @@ function montar(D){
    <div class="row"><span class="mut">Fita</span><b>${esc(P.fita)}</b></div>
    <div class="row"><span class="mut">Quantidade</span><b>${P.qtd>1?`esta é a ${Math.min(cop,P.qtd)} de ${P.qtd}`:'1'}</b></div>
    ${P.obs?`<div class="row"><span class="mut">Obs.</span><b style="font-weight:500">${esc(P.obs)}</b></div>`:''}</div>
-  <div class="tabs"><button data-t="3d" class="on">Móvel 3D</button><button data-t="fur">Usinagem</button><button data-t="lay">Layout</button></div>
-  <section data-s="3d"><div id="v3d"><div class="bt"><button id="bTudo">Ver tudo</button><button id="bPeca">Ver a peça</button></div><div class="dica">1 dedo gira · 2 dedos aproxima</div></div></section>
-  <section data-s="fur" hidden></section><section data-s="lay" hidden></section>
+  <div class="tabs"><button data-t="3d" class="on">3D</button><button data-t="fur">Usinagem</button><button data-t="pl">Corte</button><button data-t="lay">Layout</button></div>
+  <section data-s="3d"><div id="v3d"><div class="bt"><button id="bRx">3D normal</button><button id="bTudo">Ver tudo</button><button id="bPeca">Ver a peça</button></div><div class="dica">1 dedo gira · 2 dedos aproxima</div></div></section>
+  <section data-s="fur" hidden></section><section data-s="pl" hidden></section><section data-s="lay" hidden></section>
   <p class="mut" style="font-size:12px;text-align:center;margin:14px">M-pro · atualizado em ${esc(new Date(D.salvoEm).toLocaleString('pt-BR'))}</p>`;
   document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{ document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b)); document.querySelectorAll('section[data-s]').forEach(s=>s.hidden=s.dataset.s!==b.dataset.t); if(b.dataset.t==='3d') redim(); });
   // usinagem
@@ -60,6 +60,19 @@ function montar(D){
     return `<div class="card"><b>${esc(g.nome)}</b> <span class="mut">· ${g.C} × ${g.L} × ${g.th} mm · vista de dentro</span><div class="pg" style="margin:8px 0 0;border:0">${s}</svg></div>
       <div class="leg">${Object.entries(D.furTipos||{}).filter(([t])=>g.hs.some(q=>q[0]===t)).map(([t,T])=>`<span><i style="background:${T.cor}"></i>${esc(T.nome)}</span>`).join('')}</div>
       <p class="mut" style="font-size:12px;margin:8px 0 0">Medidas em mm, da ponta esquerda e de baixo, olhando a peça pelo lado de dentro do móvel.</p></div>`; }).join('');
+  // plano de corte
+  const sp=$('section[data-s="pl"]'), PL=A.plano||[];
+  const onde=[]; PL.forEach((ch,ci)=>ch.pc.forEach(q=>{ if(q[4]===pi) onde.push([ci,q]); }));
+  if(!PL.length||!onde.length) sp.innerHTML='<div class="card mut">Esta peça não está no plano de corte mandado (retalho, ou o plano não foi feito).</div>';
+  else { const alvoQ=(onde.find(([ci,q])=>q[5]===cop)||onde[0])[1]; const chs=[...new Set(onde.map(o=>o[0]))];
+    sp.innerHTML=chs.map(ci=>{ const ch=PL[ci], W=340, k=W/ch.W, H=ch.H*k; let s=`<svg viewBox="-2 -2 ${W+4} ${H+4}" xmlns="http://www.w3.org/2000/svg"><rect x="0" y="0" width="${W}" height="${H}" fill="#efe9dc" stroke="#555" stroke-width="1"/>`;
+      ch.pc.forEach(q=>{ const [x,y,w,h,ip]=q, eu=q===alvoQ, mesma=ip===pi; const pp=A.pecas[ip];
+        s+=`<rect x="${x*k}" y="${y*k}" width="${w*k}" height="${h*k}" fill="${eu?'#ff6a00':mesma?'#ffc79e':'#fff'}" stroke="${eu?'#9a3d00':'#999'}" stroke-width="${eu?1.6:.6}"/>`;
+        if(pp&&w*k>14&&h*k>9) s+=`<text x="${(x+w/2)*k}" y="${(y+h/2)*k+3.5}" font-size="${eu?11:8}" font-weight="${eu?800:500}" text-anchor="middle" fill="${eu?'#fff':'#666'}">${esc(pp.id)}</text>`; });
+      const minha=ch.pc.includes(alvoQ)?alvoQ:null;
+      return `<div class="card"><b>Chapa ${ci+1} de ${PL.length}</b> <span class="mut">· ${esc(ch.mat)} · ${ch.W} × ${ch.H}</span><div class="pg" style="margin:8px 0 0;border:0">${s}</svg></div>
+        ${minha?`<p style="margin:8px 0 0">A peça <b>${esc(P.id)}</b> (laranja) fica a <b>${minha[0]} mm</b> da esquerda e <b>${minha[1]} mm</b> de cima da chapa${minha[2]!==Math.round(P.c)&&minha[2]===Math.round(P.l)?', deitada (girada)':''}.</p>`:''}
+        ${onde.filter(o=>o[0]===ci).length>1?`<p class="mut" style="font-size:12px;margin:6px 0 0">As outras iguais a ela estão em laranja claro.</p>`:''}</div>`; }).join(''); }
   // layout
   const sl=$('section[data-s="lay"]'); sl.innerHTML=(A.layout&&A.layout.length)?'<p class="mut" style="margin:4px 14px;font-size:13px">Toque na folha para abrir grande.</p>'+A.layout.map((sv,i)=>`<div class="pg" data-lay="${i}">${sv}</div>`).join(''):'<div class="card mut">Layout não foi mandado com este projeto.</div>';
   sl.addEventListener('click',e=>{ const d=e.target.closest('[data-lay]'); if(!d) return; const u=URL.createObjectURL(new Blob([A.layout[+d.dataset.lay]],{type:'image/svg+xml'})); location.href=u; });
@@ -68,11 +81,12 @@ function montar(D){
   const rd=new THREE.WebGLRenderer({antialias:true}); rd.setPixelRatio(Math.min(2,devicePixelRatio)); box.prepend(rd.domElement);
   const sc=new THREE.Scene(); sc.background=new THREE.Color(0xe9e5dc); sc.add(new THREE.HemisphereLight(0xffffff,0x998877,.95)); const dl=new THREE.DirectionalLight(0xffffff,.55); dl.position.set(1,2,1.5); sc.add(dl);
   const cam=new THREE.PerspectiveCamera(40,1,10,100000); const g=new THREE.BoxGeometry(1,1,1), ed=new THREE.EdgesGeometry(g);
-  const minhas=[]; A.boxes.forEach(b=>{ if(b[7]===pi) minhas.push(b); });
+  const minhas=[]; A.boxes.forEach(b=>{ if(b[7]===pi) minhas.push(b); }); const mats=[]; const dentro=!minhas.length&&P.host?new Set(P.host.map(j=>A.boxes[j])):null;
+  if(dentro) box.insertAdjacentHTML('beforeend',`<div class="dica" style="bottom:34px;color:#9a3d00;font-weight:600">Esta peça fica por dentro de: ${esc(P.hostNome||'outra peça')} (marcada)</div>`);
   const alvo=minhas[Math.min(minhas.length,Math.max(1,cop))-1];
   const bb=new THREE.Box3(), pb=new THREE.Box3();
-  A.boxes.forEach(b=>{ const [x,y,z,sx,sy,sz,ci,pk]=b, eu=b===alvo, mesma=pk===pi;
-    const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:eu?0xff6a00:(mesma?0xffb27a:(A.cores[ci]||'#cccccc')),transparent:!eu,opacity:eu?1:(mesma?.55:.16),depthWrite:eu}));
+  A.boxes.forEach(b=>{ const [x,y,z,sx,sy,sz,ci,pk]=b, eu=b===alvo||(dentro&&dentro.has(b)), mesma=pk===pi;
+    const mt=new THREE.MeshLambertMaterial({color:eu?0xff6a00:(mesma?0xffb27a:(A.cores[ci]||'#cccccc')),transparent:!eu,opacity:eu?1:(mesma?.55:.16),depthWrite:eu}); mats.push([mt,eu,mesma]); const m=new THREE.Mesh(g,mt);
     m.scale.set(Math.max(sx,.5),Math.max(sy,.5),Math.max(sz,.5)); m.position.set(x+sx/2,y+sy/2,z+sz/2); if(eu) m.renderOrder=2; sc.add(m);
     const l=new THREE.LineSegments(ed,new THREE.LineBasicMaterial({color:eu?0x9a3d00:0x555555,transparent:true,opacity:eu?1:.35})); l.scale.copy(m.scale); l.position.copy(m.position); sc.add(l);
     bb.expandByObject(m); if(eu) pb.expandByObject(m); });
@@ -81,9 +95,13 @@ function montar(D){
   function desenha(){ cam.position.set(alvoC.x+dist*Math.sin(ph)*Math.sin(th),alvoC.y+dist*Math.cos(ph),alvoC.z+dist*Math.sin(ph)*Math.cos(th)); cam.lookAt(alvoC); rd.render(sc,cam); }
   function redim(){ const w=box.clientWidth, hh=box.clientHeight; if(!w) return; rd.setSize(w,hh); cam.aspect=w/hh; cam.updateProjectionMatrix(); desenha(); }
   window.redim=redim; addEventListener('resize',redim); redim(); foco(pb.isEmpty()?bb:bb); 
+  let rx=true; const lins=[]; sc.traverse(o=>{ if(o.isLineSegments) lins.push(o); });
+  $('#bRx').onclick=()=>{ rx=!rx; $('#bRx').textContent=rx?'3D normal':'Raio-X';
+    mats.forEach(([mt,eu,mesma])=>{ if(eu) return; mt.transparent=rx; mt.opacity=rx?(mesma?.55:.16):1; mt.depthWrite=!rx; mt.needsUpdate=true; });
+    lins.forEach(l=>{ l.material.opacity=rx?.35:.5; }); desenha(); };
   $('#bTudo').onclick=()=>foco(bb); $('#bPeca').onclick=()=>{ if(!pb.isEmpty()){ const s=pb.getSize(new THREE.Vector3()); pb.getCenter(alvoC); dist=Math.max(s.x,s.y,s.z)*2.2+250; desenha(); } };
   const pts=new Map(); let d0=0;
-  box.addEventListener('pointerdown',e=>{ box.setPointerCapture(e.pointerId); pts.set(e.pointerId,{x:e.clientX,y:e.clientY}); if(pts.size===2){ const [a,b]=[...pts.values()]; d0=Math.hypot(a.x-b.x,a.y-b.y); } });
+  box.addEventListener('pointerdown',e=>{ if(e.target.closest('button')) return; box.setPointerCapture(e.pointerId); pts.set(e.pointerId,{x:e.clientX,y:e.clientY}); if(pts.size===2){ const [a,b]=[...pts.values()]; d0=Math.hypot(a.x-b.x,a.y-b.y); } });
   box.addEventListener('pointermove',e=>{ const p=pts.get(e.pointerId); if(!p) return;
     if(pts.size===1){ th-=(e.clientX-p.x)*.01; ph=Math.min(3.0,Math.max(.12,ph-(e.clientY-p.y)*.01)); }
     p.x=e.clientX; p.y=e.clientY;
